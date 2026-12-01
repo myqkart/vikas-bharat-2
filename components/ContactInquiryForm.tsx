@@ -239,17 +239,57 @@ const STATE_OPTIONS: readonly SelectOption[] = INDIAN_STATES.map((state) => ({
 
 export default function ContactInquiryForm() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [service, setService] = useState("");
   const [state, setState] = useState("");
   const [showSelectErrors, setShowSelectErrors] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
     if (!service || !state) {
       setShowSelectErrors(true);
       return;
     }
-    setSubmitted(true);
+
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(data.get("name") ?? "").trim(),
+          email: String(data.get("email") ?? "").trim(),
+          phone: String(data.get("phone") ?? "").trim(),
+          company: String(data.get("company") ?? "").trim(),
+          service,
+          state,
+          message: String(data.get("message") ?? "").trim(),
+        }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(payload?.error || "Could not send the enquiry.");
+      }
+      form.reset();
+      setService("");
+      setState("");
+      setSubmitted(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not send the enquiry. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (submitted) {
@@ -340,6 +380,8 @@ export default function ContactInquiryForm() {
               required
               placeholder="10-digit mobile number"
               autoComplete="tel"
+              pattern="[6-9][0-9]{9}"
+              title="Enter a valid 10-digit Indian mobile number"
             />
           </span>
         </label>
@@ -415,11 +457,16 @@ export default function ContactInquiryForm() {
         </span>
       </label>
 
+      {error ? (
+        <p className="mt-5 text-sm font-semibold text-error">{error}</p>
+      ) : null}
+
       <button
         type="submit"
-        className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-[#1a3558]"
+        disabled={submitting}
+        className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-ink px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-[#1a3558] disabled:cursor-not-allowed disabled:opacity-70"
       >
-        Send enquiry
+        {submitting ? "Sending…" : "Send enquiry"}
         <ArrowRight className="h-4 w-4" />
       </button>
       <p className="mt-3 text-center text-[12px] leading-relaxed text-slate">

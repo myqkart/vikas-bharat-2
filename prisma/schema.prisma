@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubmissionStatus {
+  new
+  reviewing
+  contacted
+  shortlisted
+  rejected
+  hired
+  closed
+}
+
+model CareerApplication {
+  id          String           @id @default(uuid())
+  roleSlug    String
+  roleTitle   String
+  name        String
+  phone       String
+  email       String
+  location    String
+  experience  String
+  notice      String?
+  currentCtc  String?
+  expectedCtc String?
+  message     String?          @db.Text
+  resumeKey   String           @db.VarChar(512)
+  resumeName  String
+  resumeSize  Int
+  resumeType  String
+  status      SubmissionStatus @default(new)
+  notes       String?          @db.Text
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([email])
+  @@index([roleSlug])
+  @@index([status])
+  @@index([createdAt])
+  @@map("career_applications")
+}
+
+model ContactInquiry {
+  id        String           @id @default(uuid())
+  name      String
+  email     String
+  phone     String
+  company   String?
+  service   String
+  state     String
+  message   String?          @db.Text
+  status    SubmissionStatus @default(new)
+  notes     String?          @db.Text
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([email])
+  @@index([service])
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_inquiries")
+}
+
+model MarketingLead {
+  id        String           @id @default(uuid())
+  name      String
+  phone     String
+  email     String
+  industry  String
+  state     String
+  source    String           @default("lead_modal")
+  status    SubmissionStatus @default(new)
+  notes     String?          @db.Text
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([email])
+  @@index([phone])
+  @@index([status])
+  @@index([createdAt])
+  @@map("marketing_leads")
+}

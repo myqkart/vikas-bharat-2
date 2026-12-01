@@ -7,12 +7,16 @@
     "ingest:blogs": "npx tsx scripts/ingest-blogs.ts",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1121.0",
-    "@aws-sdk/s3-request-presigner": "^3.1121.0",
-    "@prisma/client": "^7.10.0",
+    "@aws-sdk/client-s3": "^3.1178.0",
+    "@aws-sdk/s3-request-presigner": "^3.1178.0",
+    "@prisma/client": "^6.19.3",
     "@svg-maps/india": "^2.0.0",
     "earcut": "^3.2.3",
     "framer-motion": "^12.43.0",
@@ -36,9 +40,10 @@
     "@types/three": "^0.185.3",
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
+    "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
-    "prisma": "^8.0.0-rc.12",
+    "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

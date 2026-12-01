@@ -16,12 +16,12 @@ import {
 } from "lucide-react";
 import {
   careerRoles,
-  careersPage,
   getCareerRole,
   resolveCareerSlug,
   type CareerRoleSlug,
 } from "@/lib/careers";
-import { gmailComposeHref, site } from "@/lib/content";
+import { EMAIL_RE, PHONE_RE } from "@/lib/form-validation";
+import { uploadResumeToS3 } from "@/lib/upload-resume";
 
 const fieldClass =
   "h-12 w-full rounded-[12px] border border-[#d8d2c4] bg-white py-3 pl-11 pr-3 text-base text-ink outline-none! transition placeholder:text-[#9aa3af] focus:border-indigo focus-visible:outline-none! sm:h-11 sm:text-sm";
@@ -34,8 +34,6 @@ const ACCEPTED_RESUME = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[0-9]{10}$/;
 
 function isResumeFile(file: File) {
   const name = file.name.toLowerCase();
@@ -138,9 +136,23 @@ export default function CareerApplicationForm({
     data.set("role", role);
 
     try {
+      const uploaded = await uploadResumeToS3(resume);
       const response = await fetch("/api/careers", {
         method: "POST",
-        body: data,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(data.get("name") ?? "").trim(),
+          phone: String(data.get("phone") ?? "").trim(),
+          email: String(data.get("email") ?? "").trim(),
+          location: String(data.get("location") ?? "").trim(),
+          experience,
+          role,
+          notice: String(data.get("notice") ?? "").trim(),
+          currentCtc: String(data.get("currentCtc") ?? "").trim(),
+          expectedCtc: String(data.get("expectedCtc") ?? "").trim(),
+          message: String(data.get("message") ?? "").trim(),
+          ...uploaded,
+        }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as
@@ -158,38 +170,6 @@ export default function CareerApplicationForm({
       return;
     }
 
-    const name = String(data.get("name") ?? "").trim();
-    const phone = String(data.get("phone") ?? "").trim();
-    const email = String(data.get("email") ?? "").trim();
-    const location = String(data.get("location") ?? "").trim();
-    const currentCtc = String(data.get("currentCtc") ?? "").trim();
-    const expectedCtc = String(data.get("expectedCtc") ?? "").trim();
-    const notice = String(data.get("notice") ?? "").trim();
-    const message = String(data.get("message") ?? "").trim();
-
-    const body = [
-      `Role: ${roleLabel}`,
-      `Name: ${name}`,
-      `Phone: ${phone}`,
-      `Email: ${email}`,
-      `Current location: ${location}`,
-      `Years of experience: ${experience}`,
-      `Current CTC: ${currentCtc || " - "}`,
-      `Expected CTC: ${expectedCtc || " - "}`,
-      `Notice period: ${notice || " - "}`,
-      `Resume file: ${resume.name}`,
-      message ? `Note:\n${message}` : "",
-      "",
-      "Please attach the resume file before sending this email.",
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    const href = `${gmailComposeHref(careersPage.applyEmail)}&su=${encodeURIComponent(
-      `Career application - ${roleLabel} - ${name}`,
-    )}&body=${encodeURIComponent(body)}`;
-    window.open(href, "_blank", "noopener,noreferrer");
-
     setSubmitting(false);
     setSubmitted(true);
     resetFields(form);
@@ -203,9 +183,8 @@ export default function CareerApplicationForm({
           Application received
         </h3>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate">
-          A Gmail window should have opened to {careersPage.applyEmail}. Attach
-          the same resume there and send. If it did not open, WhatsApp{" "}
-          {site.phoneDisplay}.
+          Your application and resume are saved with our hiring desk. We will
+          review and reach out if there is a fit.
         </p>
         <button
           type="button"
@@ -287,7 +266,7 @@ export default function CareerApplicationForm({
               required={step === 1}
               placeholder="10-digit mobile"
               autoComplete="tel"
-              pattern="[0-9]{10}"
+              pattern="[6-9][0-9]{9}"
             />
           </span>
         </label>

@@ -74,10 +74,13 @@ function shouldSkipRoute(pathname: string) {
 
 function MarketingLeadForm({ onClose }: { onClose: () => void }) {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [stateError, setStateError] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
     const form = event.currentTarget;
     const data = new FormData(form);
     const state = String(data.get("state") ?? "").trim();
@@ -87,8 +90,37 @@ function MarketingLeadForm({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    writeStorage(STORAGE.submitted, "1");
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(data.get("name") ?? "").trim(),
+          phone: String(data.get("phone") ?? "").trim(),
+          email: String(data.get("email") ?? "").trim(),
+          industry: String(data.get("industry") ?? "").trim(),
+          state,
+          source: "lead_modal",
+        }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(payload?.error || "Could not submit your details.");
+      }
+      writeStorage(STORAGE.submitted, "1");
+      setSubmitted(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not submit your details. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (submitted) {
@@ -198,11 +230,16 @@ function MarketingLeadForm({ onClose }: { onClose: () => void }) {
         </label>
       </div>
 
+      {error ? (
+        <p className="mt-3 text-sm font-semibold text-error">{error}</p>
+      ) : null}
+
       <button
         type="submit"
-        className="btn-shine mt-5 w-full rounded-full bg-gradient-to-r from-ink via-indigo to-marigold px-6 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(18,41,77,0.22)] transition hover:brightness-105"
+        disabled={submitting}
+        className="btn-shine mt-5 w-full rounded-full bg-gradient-to-r from-ink via-indigo to-marigold px-6 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(18,41,77,0.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70"
       >
-        Get a Free Callback
+        {submitting ? "Sending…" : "Get a Free Callback"}
       </button>
       <p className="mt-2.5 text-center text-[11px] leading-relaxed text-slate">
         No spam. We call once to understand your needs.
