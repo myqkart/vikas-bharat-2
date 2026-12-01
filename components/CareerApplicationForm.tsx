@@ -21,7 +21,6 @@ import {
   type CareerRoleSlug,
 } from "@/lib/careers";
 import { EMAIL_RE, PHONE_RE } from "@/lib/form-validation";
-import { uploadResumeToS3 } from "@/lib/upload-resume";
 
 const fieldClass =
   "h-12 w-full rounded-[12px] border border-[#d8d2c4] bg-white py-3 pl-11 pr-3 text-base text-ink outline-none! transition placeholder:text-[#9aa3af] focus:border-indigo focus-visible:outline-none! sm:h-11 sm:text-sm";
@@ -134,25 +133,12 @@ export default function CareerApplicationForm({
 
     setSubmitting(true);
     data.set("role", role);
+    data.set("resume", resume);
 
     try {
-      const uploaded = await uploadResumeToS3(resume);
       const response = await fetch("/api/careers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: String(data.get("name") ?? "").trim(),
-          phone: String(data.get("phone") ?? "").trim(),
-          email: String(data.get("email") ?? "").trim(),
-          location: String(data.get("location") ?? "").trim(),
-          experience,
-          role,
-          notice: String(data.get("notice") ?? "").trim(),
-          currentCtc: String(data.get("currentCtc") ?? "").trim(),
-          expectedCtc: String(data.get("expectedCtc") ?? "").trim(),
-          message: String(data.get("message") ?? "").trim(),
-          ...uploaded,
-        }),
+        body: data,
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as

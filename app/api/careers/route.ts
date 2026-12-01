@@ -8,30 +8,33 @@ import {
 } from "@/lib/form-validation";
 import { prisma } from "@/lib/prisma";
 import {
+  buildResumeKey,
   isAllowedResumeType,
   MAX_RESUME_BYTES,
+  uploadResumeBuffer,
 } from "@/lib/s3";
 
 export const runtime = "nodejs";
 
+function formText(form: FormData, key: string) {
+  return text(form.get(key));
+}
+
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const form = await request.formData();
 
-    const name = text(body.name);
-    const phone = text(body.phone);
-    const email = text(body.email);
-    const location = text(body.location);
-    const experience = text(body.experience);
-    const role = text(body.role);
-    const notice = optionalText(body.notice);
-    const currentCtc = optionalText(body.currentCtc);
-    const expectedCtc = optionalText(body.expectedCtc);
-    const message = optionalText(body.message);
-    const resumeKey = text(body.resumeKey);
-    const resumeName = text(body.resumeName);
-    const resumeType = text(body.resumeType) || "application/octet-stream";
-    const resumeSize = Number(body.resumeSize ?? 0);
+    const name = formText(form, "name");
+    const phone = formText(form, "phone");
+    const email = formText(form, "email");
+    const location = formText(form, "location");
+    const experience = formText(form, "experience");
+    const role = formText(form, "role");
+    const notice = optionalText(form.get("notice"));
+    const currentCtc = optionalText(form.get("currentCtc"));
+    const expectedCtc = optionalText(form.get("expectedCtc"));
+    const message = optionalText(form.get("message"));
+    const resume = form.get("resume");
 
     if (!name || !phone || !email || !location || !experience || !role) {
       return NextResponse.json(
@@ -63,12 +66,17 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!resumeKey || !resumeName || !resumeSize) {
+    if (!(resume instanceof File) || resume.size === 0) {
       return NextResponse.json(
         { error: "Please upload your resume." },
         { status: 400 },
       );
     }
+
+    const resumeName = resume.name;
+    const resumeType = resume.type || "application/octet-stream";
+    const resumeSize = resume.size;
+
     if (!isAllowedResumeType(resumeType, resumeName)) {
       return NextResponse.json(
         { error: "Resume must be a PDF, DOC or DOCX file." },
@@ -81,12 +89,14 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (!resumeKey.startsWith("applications/")) {
-      return NextResponse.json(
-        { error: "Invalid resume upload reference." },
-        { status: 400 },
-      );
-    }
+
+    const resumeKey = buildResumeKey(resumeName, resumeType);
+    const bytes = Buffer.from(await resume.arrayBuffer());
+    await uploadResumeBuffer({
+      key: resumeKey,
+      body: bytes,
+      contentType: resumeType,
+    });
 
     const application = await prisma.careerApplication.create({
       data: {

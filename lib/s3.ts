@@ -85,36 +85,6 @@ export function buildResumeKey(fileName: string, contentType: string) {
   return `applications/${year}/${month}/${randomUUID()}.${ext}`;
 }
 
-export async function createResumeUploadUrl(input: {
-  name: string;
-  type: string;
-  size: number;
-}) {
-  if (!input.name || !input.type || !input.size) {
-    throw new Error("Invalid file metadata");
-  }
-  if (!isAllowedResumeType(input.type, input.name)) {
-    throw new Error("Resume must be a PDF, DOC or DOCX file");
-  }
-  if (input.size > MAX_RESUME_BYTES) {
-    throw new Error("Resume must be 5 MB or smaller");
-  }
-
-  const key = buildResumeKey(input.name, input.type);
-  const s3 = getS3Client();
-  const url = await getSignedUrl(
-    s3,
-    new PutObjectCommand({
-      Bucket: getS3Bucket(),
-      Key: key,
-      ContentType: input.type || "application/octet-stream",
-    }),
-    { expiresIn: 300 },
-  );
-
-  return { url, key };
-}
-
 export async function createResumeDownloadUrl(input: {
   key: string;
   fileName: string;
